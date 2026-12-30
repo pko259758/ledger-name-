@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ledger Name & Amount Search</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Myanmar", "Padauk", sans-serif;
+      background-color: #f4f6fb;
+    }
+    .list-scale-wrapper {
+      transform-origin: top center;
+      transition: transform 0.15s ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-800 pb-24">
+
+  <div class="max-w-md mx-auto p-3 space-y-3">
+    <!-- Top Header -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 px-3 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 font-bold text-sm">
+          L
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-bold text-sm truncate text-slate-900">Ledger Name & Amount</h1>
+          <p id="keyStatusText" class="text-[11px] text-slate-500 truncate">Key မရှိသေးပါ</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="openJsonBtn" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200">
+          JSON/Add
+        </button>
+        <button id="openKeyBtn" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200">
+          Key/Model
+        </button>
+      </div>
+    </div>
+
+    <!-- Status Banner -->
+    <div id="statusBox" class="hidden rounded-xl px-3 py-2 text-xs font-medium border flex items-center justify-between gap-2">
+      <span id="statusText"></span>
+      <button id="closeStatusBtn" class="text-slate-500 hover:text-slate-800 font-bold px-1">&times;</button>
+    </div>
+
+    <!-- Search Input -->
+    <div class="flex items-center gap-2">
+      <input
+        id="searchInput"
+        type="text"
+        placeholder="နာမည် ရှာရန် (မြန်မာ / English)..."
+        class="flex-1 bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+      />
+      <button id="searchBtn" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shrink-0">
+        &rarr;
+      </button>
+    </div>
+
+    <!-- Image Upload Bar -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-2.5 space-y-2.5 shadow-sm">
+      <div class="flex items-center gap-2">
+        <label class="flex-1 flex items-center gap-2 border border-slate-300 rounded-xl px-3 py-2 cursor-pointer hover:bg-slate-50 text-sm text-slate-700 truncate">
+          <span>🖼️</span>
+          <span id="uploadLabel" class="truncate">Image Upload (ပုံရွေးရန်)</span>
+          <input id="imageInput" type="file" accept="image/*" multiple class="hidden" />
+        </label>
+        <button id="readImagesBtn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">
+          ဖတ်မည်
+        </button>
+      </div>
+
+      <!-- Read Mode + Actions -->
+      <div class="flex items-center justify-between gap-2 text-xs pt-1 border-t border-slate-100">
+        <label class="flex items-center gap-1.5 text-slate-600 cursor-pointer">
+          <input id="appendModeCheckbox" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          <span>အဟောင်းပေါ် ပေါင်းထည့်မည်</span>
+        </label>
+        <div class="flex items-center gap-1.5">
+          <span id="imageCountText" class="text-slate-500">ပုံ 0 ပုံ</span>
+          <button id="clearImagesBtn" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold">
+            ပုံရှင်း
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- List Header Controls -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-3 py-2 border-b border-slate-200 flex items-center justify-between gap-1.5 flex-wrap bg-slate-50">
+        <div class="text-xs font-bold text-slate-800">
+          နာမည်စာရင်း: (<span id="listCount">0</span>)
+        </div>
+        <div class="flex items-center gap-1">
+          <button id="zoomOutBtn" class="w-6 h-6 rounded border border-slate-300 bg-white text-xs font-bold">-</button>
+          <span id="zoomText" class="text-[11px] font-semibold w-9 text-center">100%</span>
+          <button id="zoomInBtn" class="w-6 h-6 rounded border border-slate-300 bg-white text-xs font-bold">+</button>
+          <button id="zoomResetBtn" class="px-1.5 py-1 rounded border border-slate-300 bg-white text-[11px] font-semibold text-slate-700" title="Zoom ကို 100% ပြန်ညှိမည်">
+            Reset
+          </button>
+          <button id="showAllBtn" class="px-1.5 py-1 rounded border border-indigo-200 bg-indigo-50 text-[11px] font-semibold text-indigo-700">
+            အားလုံးပြ
+          </button>
+          <button id="clearListBtn" class="px-1.5 py-1 rounded border border-rose-200 bg-rose-50 text-[11px] font-semibold text-rose-700" title="စာရင်းနှင့် localStorage ကို ရှင်းမည်">
+            စာရင်းရှင်း
+          </button>
+        </div>
+      </div>
+
+      <!-- Column Header -->
+      <div class="grid grid-cols-12 gap-1 px-3 py-1.5 bg-slate-100 border-b border-slate-200 text-[11px] font-bold text-slate-600">
+        <div class="col-span-4">နာမည်</div>
+        <div class="col-span-4">အသေးစိတ် (Items)</div>
+        <div class="col-span-2 text-right">Total</div>
+        <div class="col-span-2 text-center">အသံ</div>
+      </div>
+
+      <!-- List Container -->
+      <div class="p-2 max-h-[58vh] overflow-y-auto overflow-x-hidden">
+        <div id="listScaleWrapper" class="list-scale-wrapper space-y-2">
+          <div id="emptyState" class="py-12 text-center text-slate-400 text-xs">
+            ရှာဖွေထားသော နာမည် မတွေ့ရှိပါ
+          </div>
+          <div id="rowsContainer" class="space-y-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Floating Sound / Voice Bar -->
+  <div class="fixed bottom-3 left-0 right-0 max-w-md mx-auto px-4 flex items-center justify-between pointer-events-none">
+    <button id="soundToggleBtn" class="pointer-events-auto flex flex-col items-center justify-center w-14 h-14 rounded-full bg-white border-2 border-emerald-500 text-emerald-700 shadow-lg text-[10px] font-bold">
+      <span id="soundIcon" class="text-base leading-none">🔊</span>
+      <span id="soundLabel">Sound</span>
+    </button>
+
+    <button id="voiceSearchBtn" class="pointer-events-auto flex flex-col items-center justify-center w-16 h-16 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg border-2 border-white text-[10px] font-bold">
+      <span class="text-lg leading-none">🎤</span>
+      <span>Voice</span>
+    </button>
+  </div>
+
+  <!-- API Key / Model Modal -->
+  <div id="keyModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-sm p-4 space-y-3 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-sm text-slate-900">Gemini API Key / Model</h2>
+        <button id="closeKeyModalBtn" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">API Key / Auth Token</label>
+          <input id="apiKeyInput" type="password" placeholder="AIzaSy... or AQ...." class="w-full border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Model Name</label>
+          <input id="modelNameInput" type="text" placeholder="gemini-3.1-flash-lite" class="w-full border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Endpoint Mode</label>
+          <select id="endpointModeSelect" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="generateContent">/v1beta/models/...:generateContent</option>
+            <option value="auto">Auto (Interactions + GenerateContent)</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="deleteKeyBtn" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold">
+          ဖျက်မည်
+        </button>
+        <button id="saveKeyBtn" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">
+          သိမ်းမည်
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JSON / Add Modal -->
+  <div id="jsonModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-sm p-4 space-y-3 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-sm text-slate-900">JSON Backup / Restore</h2>
+        <button id="closeJsonModalBtn" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+      </div>
+      <textarea
+        id="jsonTextarea"
+        rows="8"
+        placeholder='[{"name":"ရဇင်","items":"150+150+200","total":500}]'
+        class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+      ></textarea>
+      <div class="flex items-center justify-between gap-2">
+        <button id="copyJsonBtn" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+          Copy
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="clearJsonBtn" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold">
+            ရှင်းမည်
+          </button>
+          <button id="applyJsonBtn" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">
+            အစားထိုးသိမ်းမည်
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY_ROWS = "ledger_rows_v2";
+    const STORAGE_KEY_API = "ledger_gemini_api_key";
+    const STORAGE_KEY_MODEL = "ledger_gemini_model";
+    const STORAGE_KEY_ENDPOINT = "ledger_gemini_endpoint";
+
+    let ledgerRows = [];
+    let filteredRows = [];
+    let selectedImages = [];
+    let soundEnabled = true;
+    let zoomPercent = 100;
+
+    // Elements
+    const keyStatusText = document.getElementById("keyStatusText");
+    const statusBox = document.getElementById("statusBox");
+    const statusText = document.getElementById("statusText");
+    const closeStatusBtn = document.getElementById("closeStatusBtn");
+    const searchInput = document.getElementById("searchInput");
+    const searchBtn = document.getElementById("searchBtn");
+    const imageInput = document.getElementById("imageInput");
+    const uploadLabel = document.getElementById("uploadLabel");
+    const imageCountText = document.getElementById("imageCountText");
+    const readImagesBtn = document.getElementById("readImagesBtn");
+    const clearImagesBtn = document.getElementById("clearImagesBtn");
+    const appendModeCheckbox = document.getElementById("appendModeCheckbox");
+
+    const listCount = document.getElementById("listCount");
+    const rowsContainer = document.getElementById("rowsContainer");
+    const emptyState = document.getElementById("emptyState");
+    const listScaleWrapper = document.getElementById("listScaleWrapper");
+    const zoomText = document.getElementById("zoomText");
+
+    const soundToggleBtn = document.getElementById("soundToggleBtn");
+    const soundIcon = document.getElementById("soundIcon");
+    const soundLabel = document.getElementById("soundLabel");
+    const voiceSearchBtn = document.getElementById("voiceSearchBtn");
+
+    // Modals
+    const keyModal = document.getElementById("keyModal");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const modelNameInput = document.getElementById("modelNameInput");
+    const endpointModeSelect = document.getElementById("endpointModeSelect");
+
+    const jsonModal = document.getElementById("jsonModal");
+    const jsonTextarea = document.getElementById("jsonTextarea");
+
+    function showStatus(message, type = "info") {
+      statusBox.classList.remove("hidden", "bg-blue-50", "text-blue-800", "border-blue-200", "bg-emerald-50", "text-emerald-800", "border-emerald-200", "bg-rose-50", "text-rose-800", "border-rose-200");
+      if (type === "success") {
+        statusBox.classList.add("bg-emerald-50", "text-emerald-800", "border-emerald-200");
+      } else if (type === "error") {
+        statusBox.classList.add("bg-rose-50", "text-rose-800", "border-rose-200");
+      } else {
+        statusBox.classList.add("bg-blue-50", "text-blue-800", "border-blue-200");
+      }
+      statusText.textContent = message;
+    }
+
+    closeStatusBtn.addEventListener("click", () => statusBox.classList.add("hidden"));
+
+    // Number to Myanmar words (for Total TTS ONLY)
+    function numberToMyanmarWords(num) {
+      let n = Math.floor(Math.abs(Number(String(num).replace(/,/g, "")) || 0));
+      if (n === 0) return "သုည";
+
+      const digits = ["", "တစ်", "နှစ်", "သုံး", "လေး", "ငါး", "ခြောက်", "ခုနစ်", "ရှစ်", "ကိုး"];
+      const units = [
+        { v: 10000000, label: "ကုဋေ" },
+        { v: 100000, label: "သိန်း" },
+        { v: 10000, label: "သောင်း" },
+        { v: 1000, label: "ထောင်" },
+        { v: 100, label: "ရာ" },
+        { v: 10, label: "ဆယ်" }
+      ];
+
+      let result = "";
+      for (const u of units) {
+        if (n >= u.v) {
+          const q = Math.floor(n / u.v);
+          n %= u.v;
+          if (q > 0 && q < 10) {
+            result += digits[q] + u.label;
+          } else {
+            result += numberToMyanmarWords(q) + u.label;
+          }
+        }
+      }
+      if (n > 0) result += digits[n];
+      return result;
+    }
+
+    // Speak ONLY Name and Total in Myanmar (never read individual items like 150+150+200)
+    function speakTotalOnly(row) {
+      if (!soundEnabled) return;
+      if (!("speechSynthesis" in window)) {
+        showStatus("ဒီ browser မှာ အသံထွက် (SpeechSynthesis) မရနိုင်ပါ။", "error");
+        return;
+      }
+
+      const name = (row.name || "").trim();
+      const totalVal = parseTotal(row.total, row.items);
+      const totalWords = numberToMyanmarWords(totalVal);
+      const phrase = totalVal > 0 ? `${name}၊ စုစုပေါင်း ${totalWords}` : name;
+
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(phrase);
+      utter.lang = "my-MM";
+      utter.rate = 0.95;
+
+      const voices = window.speechSynthesis.getVoices();
+      const myVoice = voices.find(v => (v.lang || "").toLowerCase().includes("my"));
+      if (myVoice) utter.voice = myVoice;
+
+      window.speechSynthesis.speak(utter);
+    }
+
+    function parseTotal(total, itemsStr) {
+      if (total !== undefined && total !== null && String(total).trim() !== "") {
+        const cleaned = String(total).replace(/[^\d.-]/g, "");
+        if (cleaned !== "" && !isNaN(Number(cleaned))) {
+          return Number(cleaned);
+        }
+      }
+      // Fallback: sum numbers in itemsStr if total is missing
+      if (itemsStr) {
+        const nums = String(itemsStr).match(/\d+(\.\d+)?/g);
+        if (nums && nums.length > 0) {
+          return nums.reduce((acc, v) => acc + Number(v), 0);
+        }
+      }
+      return 0;
+    }
+
+    function normalizeRows(rawList) {
+      if (!Array.isArray(rawList)) return [];
+      return rawList
+        .map(item => {
+          if (typeof item === "string") {
+            return { name: item.trim(), items: "", total: 0 };
+          }
+          const name = String(item.name || item.n || "").trim();
+          const items = String(item.items || item.amounts || item.detail || "").trim();
+          const total = parseTotal(item.total ?? item.sum ?? item.amount, items);
+          return { name, items, total };
+        })
+        .filter(r => r.name.length > 0);
+    }
+
+    function saveRows(rows) {
+      ledgerRows = normalizeRows(rows);
+      localStorage.setItem(STORAGE_KEY_ROWS, JSON.stringify(ledgerRows));
+    }
+
+    function loadRows() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_ROWS);
+        if (raw) {
+          ledgerRows = normalizeRows(JSON.parse(raw));
+        } else {
+          ledgerRows = [];
+        }
+      } catch {
+        ledgerRows = [];
+      }
+      applyFilter();
+    }
+
+    function clearAllRows() {
+      ledgerRows = [];
+      filteredRows = [];
+      localStorage.removeItem(STORAGE_KEY_ROWS);
+      searchInput.value = "";
+      renderList([]);
+      showStatus("စာရင်းအဟောင်းနှင့် localStorage ကို လုံးဝရှင်းပြီးပါပြီ။", "success");
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function renderList(rows) {
+      listCount.textContent = String(rows.length);
+      rowsContainer.innerHTML = "";
+      if (rows.length === 0) {
+        emptyState.classList.remove("hidden");
+        return;
+      }
+      emptyState.classList.add("hidden");
+
+      rows.forEach((row) => {
+        const card = document.createElement("div");
+        card.className = "grid grid-cols-12 gap-1.5 items-center bg-slate-50 hover:bg-indigo-50/60 border border-slate-200 rounded-xl px-2.5 py-2 transition";
+
+        const totalFormatted = Number(row.total || 0).toLocaleString("en-US");
+        card.innerHTML = `
+          <div class="col-span-4 font-bold text-xs text-slate-900 break-words leading-snug">${escapeHtml(row.name)}</div>
+          <div class="col-span-4 text-[11px] text-slate-600 break-words leading-snug">${escapeHtml(row.items || "-")}</div>
+          <div class="col-span-2 text-right font-extrabold text-xs text-indigo-700">${escapeHtml(totalFormatted)}</div>
+          <div class="col-span-2 flex justify-center">
+            <button class="speak-btn w-8 h-8 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-700 flex items-center justify-center text-sm" title="Total ကို မြန်မာလို ဖတ်မည်">
+              🔊
+            </button>
+          </div>
+        `;
+
+        card.querySelector(".speak-btn").addEventListener("click", (e) => {
+          e.stopPropagation();
+          speakTotalOnly(row);
+        });
+
+        card.addEventListener("click", () => speakTotalOnly(row));
+        rowsContainer.appendChild(card);
+      });
+    }
+
+    function applyFilter() {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) {
+        filteredRows = [...ledgerRows];
+      } else {
+        filteredRows = ledgerRows.filter(r => r.name.toLowerCase().includes(q));
+      }
+      renderList(filteredRows);
+    }
+
+    searchBtn.addEventListener("click", applyFilter);
+    searchInput.addEventListener("input", applyFilter);
+    document.getElementById("showAllBtn").addEventListener("click", () => {
+      searchInput.value = "";
+      applyFilter();
+    });
+
+    // Separate Zoom Reset from Clear List
+    function updateZoom() {
+      zoomText.textContent = `${zoomPercent}%`;
+      listScaleWrapper.style.transform = `scale(${zoomPercent / 100})`;
+    }
+    document.getElementById("zoomInBtn").addEventListener("click", () => {
+      zoomPercent = Math.min(150, zoomPercent + 10);
+      updateZoom();
+    });
+    document.getElementById("zoomOutBtn").addEventListener("click", () => {
+      zoomPercent = Math.max(70, zoomPercent - 10);
+      updateZoom();
+    });
+    document.getElementById("zoomResetBtn").addEventListener("click", () => {
+      zoomPercent = 100;
+      updateZoom();
+      showStatus("Zoom ကို 100% ပြန်ညှိပြီးပါပြီ (စာရင်းမဖျက်ပါ)။", "info");
+    });
+
+    document.getElementById("clearListBtn").addEventListener("click", () => {
+      if (ledgerRows.length === 0) {
+        clearAllRows();
+        return;
+      }
+      if (confirm("လက်ရှိ နာမည်စာရင်းအားလုံးနှင့် localStorage ကို လုံးဝဖျက်မလား?")) {
+        clearAllRows();
+      }
+    });
+
+    // Image Upload handling
+    imageInput.addEventListener("change", (e) => {
+      selectedImages = Array.from(e.target.files || []);
+      imageCountText.textContent = `ပုံ ${selectedImages.length} ပုံ`;
+      uploadLabel.textContent = selectedImages.length > 0 ? selectedImages.map(f => f.name).join(", ") : "Image Upload (ပုံရွေးရန်)";
+    });
+
+    clearImagesBtn.addEventListener("click", () => {
+      selectedImages = [];
+      imageInput.value = "";
+      imageCountText.textContent = "ပုံ 0 ပုံ";
+      uploadLabel.textContent = "Image Upload (ပုံရွေးရန်)";
+      clearAllRows();
+    });
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || "");
+          const base64 = res.includes(",") ? res.split(",")[1] : res;
+          resolve({ mimeType: file.type || "image/jpeg", data: base64 });
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function extractJsonArray(text) {
+      const cleaned = String(text || "").replace(/```json/gi, "").replace(/```/g, "").trim();
+      try {
+        const parsed = JSON.parse(cleaned);
+        if (Array.isArray(parsed)) return parsed;
+      } catch {}
+      const start = cleaned.indexOf("[");
+      const end = cleaned.lastIndexOf("]");
+      if (start !== -1 && end !== -1 && end > start) {
+        return JSON.parse(cleaned.slice(start, end + 1));
+      }
+      throw new Error("JSON array မတွေ့ပါ။");
+    }
+
+    async function callGeminiWithImage(apiKey, model, imgObj) {
+      const prompt = `ဤစာရင်းပုံထဲက အတန်းတိုင်းရှိ နာမည်၊ သူ့အတန်းမှာပါတဲ့ ဂဏန်းအသေးစိတ် (ဥပမာ "150+150+200") နဲ့ စုစုပေါင်း Total ဂဏန်း (ဥပမာ 500) တို့ကို တိကျစွာဖတ်ပြီး JSON array တစ်ခုတည်းသာ ပြန်ထုတ်ပေးပါ။
+Format ဥပမာ:
+[{"name":"ရဇင်","items":"150+150+200","total":500}]
+မှတ်ချက်:
+- items မှာ မူရင်းဂဏန်းတွေကို '+' ဖြင့်ဆက်ရေးပါ။
+- total မှာ ဂဏန်းတန်ဖိုးသက်သက် (number) ထည့်ပါ။
+- JSON array ကလွဲပြီး တခြားစာသား လုံးဝမထည့်ပါနဲ့။`;
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const body = {
+        contents: [
+          {
+            parts: [
+              { text: prompt },
+              {
+                inlineData: {
+                  mimeType: imgObj.mimeType,
+                  data: imgObj.data
+                }
+              }
+            ]
+          }
+        ],
+        generationConfig: {
+          temperature: 0.1
+        }
+      };
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`HTTP ${res.status}: ${errText}`);
+      }
+
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      return extractJsonArray(text);
+    }
+
+    readImagesBtn.addEventListener("click", async () => {
+      const apiKey = (localStorage.getItem(STORAGE_KEY_API) || "").trim();
+      const model = (localStorage.getItem(STORAGE_KEY_MODEL) || "gemini-3.1-flash-lite").trim();
+
+      if (!apiKey) {
+        showStatus("ကျေးဇူးပြု၍ Key/Model ထဲမှာ Gemini API Key အရင်ထည့်ပါ။", "error");
+        keyModal.classList.remove("hidden");
+        return;
+      }
+      if (selectedImages.length === 0) {
+        showStatus("ပုံအရင်ရွေးတင်ပါ။", "error");
+        return;
+      }
+
+      readImagesBtn.disabled = true;
+      readImagesBtn.textContent = "ဖတ်နေသည်...";
+      let newRows = [];
+
+      try {
+        for (let i = 0; i < selectedImages.length; i++) {
+          showStatus(`ပုံ ${i + 1}/${selectedImages.length} ထဲက နာမည်၊ amount နဲ့ total ကို ဖတ်နေပါတယ်...`, "info");
+          const imgObj = await fileToBase64(selectedImages[i]);
+          const parsed = await callGeminiWithImage(apiKey, model, imgObj);
+          newRows = newRows.concat(normalizeRows(parsed));
+        }
+
+        if (appendModeCheckbox.checked) {
+          saveRows([...ledgerRows, ...newRows]);
+        } else {
+          // Overwrite localStorage cleanly on new read
+          saveRows(newRows);
+        }
+
+        searchInput.value = "";
+        applyFilter();
+        showStatus(`နာမည် ${newRows.length} ခု ဖတ်ပြီးပါပြီ (Amount & Total အပါအဝင်)။`, "success");
+      } catch (err) {
+        showStatus(`ဖတ်မရပါ: ${err.message}`, "error");
+      } finally {
+        readImagesBtn.disabled = false;
+        readImagesBtn.textContent = "ဖတ်မည်";
+      }
+    });
+
+    // Sound Toggle
+    soundToggleBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      if (soundEnabled) {
+        soundIcon.textContent = "🔊";
+        soundLabel.textContent = "Sound";
+        soundToggleBtn.classList.replace("border-slate-300", "border-emerald-500");
+        soundToggleBtn.classList.replace("text-slate-400", "text-emerald-700");
+      } else {
+        window.speechSynthesis.cancel();
+        soundIcon.textContent = "🔇";
+        soundLabel.textContent = "Muted";
+        soundToggleBtn.classList.replace("border-emerald-500", "border-slate-300");
+        soundToggleBtn.classList.replace("text-emerald-700", "text-slate-400");
+      }
+    });
+
+    // Voice Search (Optional helper)
+    voiceSearchBtn.addEventListener("click", () => {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showStatus("ဒီ browser မှာ Voice Search မရနိုင်ပါ။", "error");
+        return;
+      }
+      const rec = new SpeechRec();
+      rec.lang = "my-MM";
+      showStatus("နာမည် ပြောပါ...", "info");
+      rec.onresult = (event) => {
+        const transcript = event.results?.[0]?.[0]?.transcript || "";
+        searchInput.value = transcript;
+        applyFilter();
+        showStatus(`ရှာဖွေမှု: ${transcript}`, "success");
+        if (filteredRows.length === 1) {
+          speakTotalOnly(filteredRows[0]);
+        }
+      };
+      rec.onerror = (e) => showStatus(`Voice error: ${e.error}`, "error");
+      rec.start();
+    });
+
+    // Key Modal
+    function updateKeyStatus() {
+      const k = localStorage.getItem(STORAGE_KEY_API);
+      const m = localStorage.getItem(STORAGE_KEY_MODEL) || "gemini-3.1-flash-lite";
+      keyStatusText.textContent = k ? `Key OK · ${m}` : "Key မရှိသေးပါ";
+    }
+
+    document.getElementById("openKeyBtn").addEventListener("click", () => {
+      apiKeyInput.value = localStorage.getItem(STORAGE_KEY_API) || "";
+      modelNameInput.value = localStorage.getItem(STORAGE_KEY_MODEL) || "gemini-3.1-flash-lite";
+      endpointModeSelect.value = localStorage.getItem(STORAGE_KEY_ENDPOINT) || "generateContent";
+      keyModal.classList.remove("hidden");
+    });
+    document.getElementById("closeKeyModalBtn").addEventListener("click", () => keyModal.classList.add("hidden"));
+    document.getElementById("saveKeyBtn").addEventListener("click", () => {
+      localStorage.setItem(STORAGE_KEY_API, apiKeyInput.value.trim());
+      localStorage.setItem(STORAGE_KEY_MODEL, modelNameInput.value.trim() || "gemini-3.1-flash-lite");
+      localStorage.setItem(STORAGE_KEY_ENDPOINT, endpointModeSelect.value);
+      updateKeyStatus();
+      keyModal.classList.add("hidden");
+      showStatus("API Key နဲ့ Model သိမ်းပြီးပါပြီ။", "success");
+    });
+    document.getElementById("deleteKeyBtn").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY_API);
+      apiKeyInput.value = "";
+      updateKeyStatus();
+      keyModal.classList.add("hidden");
+      showStatus("API Key ဖျက်ပြီးပါပြီ။", "info");
+    });
+
+    // JSON Modal
+    document.getElementById("openJsonBtn").addEventListener("click", () => {
+      jsonTextarea.value = JSON.stringify(ledgerRows, null, 2);
+      jsonModal.classList.remove("hidden");
+    });
+    document.getElementById("closeJsonModalBtn").addEventListener("click", () => jsonModal.classList.add("hidden"));
+    document.getElementById("copyJsonBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(jsonTextarea.value);
+        showStatus("JSON ကို Copy ယူပြီးပါပြီ။", "success");
+      } catch {
+        showStatus("Copy ယူမရပါ — စာသားကို ကိုယ်တိုင် select လုပ်ယူပါ။", "error");
+      }
+    });
+    document.getElementById("clearJsonBtn").addEventListener("click", () => {
+      jsonTextarea.value = "[]";
+    });
+    document.getElementById("applyJsonBtn").addEventListener("click", () => {
+      try {
+        const parsed = JSON.parse(jsonTextarea.value || "[]");
+        if (!Array.isArray(parsed)) throw new Error("Array format ဖြစ်ရပါမယ်။");
+        saveRows(parsed);
+        applyFilter();
+        jsonModal.classList.add("hidden");
+        showStatus("JSON စာရင်းကို အစားထိုးသိမ်းပြီးပါပြီ။", "success");
+      } catch (err) {
+        showStatus(`JSON error: ${err.message}`, "error");
+      }
+    });
+
+    // Init
+    updateKeyStatus();
+    loadRows();
+  </script>
+</body>
+</html>
